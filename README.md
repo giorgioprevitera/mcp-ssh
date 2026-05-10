@@ -54,9 +54,16 @@ Host my-dev-server
 | Tool | Description |
 |------|-------------|
 | `exec(command, timeout?)` | Run a shell command; returns `{stdout, exit_code}` (stderr is merged into stdout) |
-| `upload(local_path, remote_path)` | Upload a file via SFTP |
-| `download(remote_path, local_path)` | Download a file via SFTP |
+| `upload(local_path, remote_path)` | Upload a file |
+| `download(remote_path, local_path)` | Download a file |
 | `connection_status()` | Show connection state and host info |
+
+## Environment variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MCP_SSH_HOST` | — | **Required.** Alias from `~/.ssh/config` |
+| `MCP_SSH_NO_SFTP` | unset | Set to `1` to transfer files via base64 over the shell instead of SFTP. Useful when the SFTP subsystem is disabled on the remote host. |
 
 ## Development
 

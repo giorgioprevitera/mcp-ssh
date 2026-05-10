@@ -12,6 +12,7 @@ class HostConfig:
     user: str
     port: int
     identity_file: str | None
+    no_sftp: bool
 
 
 def load_host_config() -> HostConfig:
@@ -44,4 +45,5 @@ def load_host_config() -> HostConfig:
         user=user,
         port=port,
         identity_file=identity_file,
+        no_sftp=bool(os.environ.get("MCP_SSH_NO_SFTP", "")),
     )

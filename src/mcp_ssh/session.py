@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import uuid
 import asyncssh
 
@@ -78,25 +79,47 @@ class SSHSession:
             }
 
     async def upload(self, local_path: str, remote_path: str) -> dict:
-        await self.ensure_connected()
-        try:
-            async with self._conn.start_sftp_client() as sftp:  # type: ignore[union-attr]
-                await sftp.put(local_path, remote_path)
-        except asyncssh.DisconnectError:
-            self._conn = None
-            self._process = None
-            raise RuntimeError("SSH connection lost during upload")
+        if not self._config.no_sftp:
+            await self.ensure_connected()
+            try:
+                async with self._conn.start_sftp_client() as sftp:  # type: ignore[union-attr]
+                    await sftp.put(local_path, remote_path)
+            except asyncssh.DisconnectError:
+                self._conn = None
+                self._process = None
+                raise RuntimeError("SSH connection lost during upload")
+            return {"success": True, "message": f"Uploaded {local_path} → {remote_path}"}
+
+        with open(local_path, "rb") as f:
+            data = f.read()
+        b64 = base64.b64encode(data).decode()
+        chunk_size = 60_000
+        for i in range(0, max(len(b64), 1), chunk_size):
+            chunk = b64[i:i + chunk_size]
+            op = ">" if i == 0 else ">>"
+            result = await self.exec(f"printf '%s' '{chunk}' | base64 -d {op} '{remote_path}'")
+            if result["exit_code"] != 0:
+                raise RuntimeError(f"Upload failed at chunk {i // chunk_size}: {result['stdout']}")
         return {"success": True, "message": f"Uploaded {local_path} → {remote_path}"}
 
     async def download(self, remote_path: str, local_path: str) -> dict:
-        await self.ensure_connected()
-        try:
-            async with self._conn.start_sftp_client() as sftp:  # type: ignore[union-attr]
-                await sftp.get(remote_path, local_path)
-        except asyncssh.DisconnectError:
-            self._conn = None
-            self._process = None
-            raise RuntimeError("SSH connection lost during download")
+        if not self._config.no_sftp:
+            await self.ensure_connected()
+            try:
+                async with self._conn.start_sftp_client() as sftp:  # type: ignore[union-attr]
+                    await sftp.get(remote_path, local_path)
+            except asyncssh.DisconnectError:
+                self._conn = None
+                self._process = None
+                raise RuntimeError("SSH connection lost during download")
+            return {"success": True, "message": f"Downloaded {remote_path} → {local_path}"}
+
+        result = await self.exec(f"base64 '{remote_path}'")
+        if result["exit_code"] != 0:
+            raise RuntimeError(f"Download failed: {result['stdout']}")
+        data = base64.b64decode(result["stdout"].replace("\n", ""))
+        with open(local_path, "wb") as f:
+            f.write(data)
         return {"success": True, "message": f"Downloaded {remote_path} → {local_path}"}
 
     async def close(self) -> None:

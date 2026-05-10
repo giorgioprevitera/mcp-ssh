@@ -19,7 +19,7 @@ def _get_session() -> SSHSession:
 
 @mcp.tool()
 async def exec(command: str, timeout: int = 30) -> dict:
-    """Execute a shell command on the remote host and return stdout, stderr, and exit code."""
+    """Execute a shell command on the remote host and return stdout (stderr merged) and exit code."""
     return await _get_session().exec(command, timeout=timeout)
 
 
